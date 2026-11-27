@@ -1,0 +1,69 @@
+name: Deploy AngleGenie Live (developer.anglegenie.com)
+
+# Builds dist/ (tools/build-site.mjs: the demo and its CSP headers), tests
+# it, and deploys it to the Cloudflare Pages project below on every push to
+# main that touches the demo.
+#
+# One-time setup:
+#  1. Repository secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages >
+#     Edit) and CLOUDFLARE_ACCOUNT_ID: the same pair the anglegenie.com site
+#     deploys with. Until they are set, the workflow builds and tests only.
+#  2. After the first deploy: Workers & Pages > anglegenie-developer >
+#     Custom domains > add developer.anglegenie.com (Cloudflare writes the
+#     DNS record and the certificate).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'demo/**'
+      - 'tools/build-site.mjs'
+      - 'tests/**'
+      - '.github/workflows/deploy-demo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+env:
+  PROJECT: anglegenie-developer
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build-site
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set: built and tested, not deployed."
+            exit 0
+          fi
+          WRANGLER="npx --yes wrangler@4.156.1"
+          if ! $WRANGLER pages project list 2>/dev/null | grep -q "$PROJECT"; then
+            $WRANGLER pages project create "$PROJECT" --production-branch main
+          fi
+          $WRANGLER pages deploy dist --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
+          {
+            echo "### AngleGenie Live deployed"
+            echo "Cloudflare Pages project \`$PROJECT\`, commit \`${GITHUB_SHA::7}\`."
+          } >> "$GITHUB_STEP_SUMMARY"

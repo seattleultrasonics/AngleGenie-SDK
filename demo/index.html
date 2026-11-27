@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Connect to an AngleGenie over Bluetooth, see every live reading and record short sessions to CSV.">
+<title>AngleGenie Live</title>
+<!--
+  AngleGenie Live: the AngleGenie SDK's demo.
+  One self-contained file: no libraries, nothing loaded from anywhere else.
+  Open it from https:// (or http://localhost) in Chrome or Edge.
+
+  The protocol code is at the top of the script ("Protocol" and
+  "Connection"); copy it into your own app. The protocol is documented in
+  docs/protocol.md of the AngleGenie SDK.
+
+  Copyright (c) 2026 Seattle Ultrasonics. MIT License, see LICENSE.
+-->
+<style>
+:root {
+  --navy: #273a5b;
+  --orange: #f16b34;
+  --bg: #f6f6f4;
+  --card: #ffffff;
+  --text: #1e2022;
+  --muted: #5a5f64;
+  --line: #e2e2de;
+  --soft: #eef0f3;
+  --good: #2c6b4c;
+  --bad: #b3261e;
+  --x: #d1495b;
+  --y: #2e8b57;
+  --z: #2f6fd1;
+  --w: #8a5cc2;
+  --radius: 14px;
+  --mono: ui-monospace, "IBM Plex Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121417;
+    --card: #1b1e23;
+    --text: #ecedee;
+    --muted: #a3a8ae;
+    --line: #2c3038;
+    --soft: #242830;
+    --good: #6fcf97;
+    --bad: #ff8a80;
+    --x: #ff7b8a;
+    --y: #5fd08f;
+    --z: #6fa4ff;
+    --w: #b996f0;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 var(--sans);
+}
+header.top {
+  background: var(--navy);
+  color: #fafaf9;
+  padding: 20px 16px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+header.top .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+header.top h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: .01em; }
+header.top p { margin: 2px 0 0; color: #c9d0db; font-size: 14px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; color: var(--orange); font-weight: 600; }
+main { padding: 16px; }
+button, select {
+  font: inherit;
+  font-size: 15px;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 18px;
+  cursor: pointer;
+  border: 1px solid var(--navy);
+  background: transparent;
+  color: var(--text);
+}
+@media (prefers-color-scheme: dark) { button, select { border-color: #4b5a74; } }
+button.primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+header.top button { border-color: #c9d0db; color: #fafaf9; }
+header.top button.primary { border-color: var(--orange); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+select { padding: 0 12px; background: var(--card); }
+.notice {
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.notice.warn { border-color: var(--orange); }
+.notice h2 { margin: 0 0 4px; font-size: 16px; }
+.notice p { margin: 4px 0; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-width: 0;
+  grid-column: span 12;
+}
+@media (min-width: 760px) {
+  .s4 { grid-column: span 6; }
+  .s6 { grid-column: span 6; }
+  .s8 { grid-column: span 12; }
+}
+@media (min-width: 1040px) {
+  .s4 { grid-column: span 4; }
+  .s8 { grid-column: span 8; }
+}
+.card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.card h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; font-family: var(--mono); font-size: 12px; }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 15px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; font-family: var(--mono); font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.big { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; }
+.big .v { font-family: var(--mono); font-size: 40px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.big .l { font-size: 13px; color: var(--muted); }
+.big .v.rel { color: var(--orange); }
+.gap-top { margin-top: 14px; }
+.angle-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; align-items: center; }
+@media (max-width: 420px) { .angle-row { grid-template-columns: 1fr; } }
+svg.dial { width: 100%; max-width: 150px; height: auto; justify-self: center; }
+.triple { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+.triple div { background: var(--soft); border-radius: 10px; padding: 6px 8px; min-width: 0; }
+.triple b { display: block; font-size: 12px; font-weight: 600; }
+.triple span { font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cx { color: var(--x); } .cy { color: var(--y); } .cz { color: var(--z); } .cw { color: var(--w); }
+canvas.chart { width: 100%; height: 150px; display: block; border-radius: 8px; background: var(--soft); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row + .row { margin-top: 10px; }
+.muted { color: var(--muted); font-size: 14px; }
+.pill { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-family: var(--mono); }
+.pill.on { background: var(--good); color: #fff; }
+.pill.rec { background: var(--bad); color: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 3px; background: var(--soft); }
+.seg button { border: 0; min-height: 34px; padding: 0 14px; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+@media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"] { background: #4b5a74; } }
+.progress { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+.progress div { height: 100%; width: 0; background: var(--orange); transition: width .2s linear; }
+ul.recs { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+ul.recs li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 14px; }
+ul.recs li .meta { font-family: var(--mono); font-size: 13px; }
+ul.recs li button { min-height: 32px; padding: 0 12px; font-size: 14px; }
+.btn-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--soft); border: 2px solid var(--line); transition: background .1s; }
+.btn-dot.hit { background: var(--orange); border-color: var(--orange); }
+#log { font-family: var(--mono); font-size: 12.5px; max-height: 220px; overflow: auto; margin: 0; white-space: pre-wrap; color: var(--muted); }
+.faults { color: var(--bad); }
+footer { padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">AngleGenie SDK</div>
+      <h1>AngleGenie Live</h1>
+      <p id="subtitle">Connect to an AngleGenie and see everything it measures.</p>
+    </div>
+    <div class="row">
+      <button id="connectBtn" class="primary" type="button">Connect</button>
+      <button id="disconnectBtn" type="button" hidden>Disconnect</button>
+      <button id="powerOffBtn" type="button" hidden title="Switch the unit off, then disconnect">Power off</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div id="unsupported" class="notice warn" hidden>
+      <h2>This browser can't use Bluetooth</h2>
+      <p>Open this page in <b>Chrome</b> or <b>Edge</b> on a computer (Windows, macOS, Linux, ChromeOS) or on Android. On an iPhone or iPad, use a browser with Web Bluetooth such as Bluefy.</p>
+      <p id="unsupportedWhy" class="muted"></p>
+    </div>
+
+    <div id="intro" class="notice">
+      <h2>Before you connect</h2>
+      <p>Click the button on your AngleGenie once. Its light blinks in pairs while it waits for a connection (for a minute, then it goes back to sleep). Close the AngleGenie app first: a unit talks to one app at a time.</p>
+    </div>
+
+    <div class="grid">
+      <section class="card s4" aria-labelledby="hDevice">
+        <h2 id="hDevice">Device <small id="connState">not connected</small></h2>
+        <dl class="kv">
+          <dt>Name</dt><dd id="dName">—</dd>
+          <dt>Unit ID</dt><dd id="dUnit">—</dd>
+          <dt>Serial</dt><dd id="dSerial">—</dd>
+          <dt>Firmware</dt><dd id="dFw">—</dd>
+          <dt>Model</dt><dd id="dModel">—</dd>
+          <dt>Battery</dt><dd id="dBatt">—</dd>
+          <dt>Supply</dt><dd id="dVdd">—</dd>
+          <dt>Sensor temp.</dt><dd id="dTemp">—</dd>
+          <dt>Sensor rate</dt><dd id="dRate">—</dd>
+          <dt>Gyro zero</dt><dd id="dZero">—</dd>
+          <dt>Health</dt><dd id="dFaults">—</dd>
+          <dt>Receiving</dt><dd id="dRx">—</dd>
+        </dl>
+      </section>
+
+      <section class="card s8" aria-labelledby="hAngle">
+        <h2 id="hAngle">Angle <small>attitude · fused on the unit</small></h2>
+        <div class="angle-row">
+          <div>
+            <div class="big">
+              <div><div class="v" id="aRoll">—</div><div class="l">roll</div></div>
+              <div><div class="v" id="aPitch">—</div><div class="l">pitch</div></div>
+              <div id="relBox" hidden><div class="v rel" id="aRel">—</div><div class="l" id="aRelLabel">from zero</div></div>
+            </div>
+            <div class="row gap-top">
+              <button id="zeroBtn" type="button" disabled>Set zero</button>
+              <button id="clearZeroBtn" type="button" hidden>Clear zero</button>
+              <span class="muted" id="zeroHint">Lay it on your reference surface, then set zero to read the angle from it.</span>
+            </div>
+          </div>
+          <svg class="dial" viewBox="-60 -60 120 120" role="img" aria-labelledby="dialTitle">
+            <title id="dialTitle">Roll, drawn as the tile seen end-on</title>
+            <circle r="56" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="2"/>
+            <line x1="-56" y1="0" x2="56" y2="0" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 4"/>
+            <g id="dialTile">
+              <rect x="-40" y="-7" width="80" height="14" rx="5" fill="var(--navy)" stroke="var(--orange)" stroke-width="2"/>
+              <circle cx="0" cy="-7" r="4" fill="var(--orange)"/>
+            </g>
+          </svg>
+        </div>
+        <canvas class="chart gap-top" id="chartAngle" aria-label="Roll and pitch over the last 10 seconds"></canvas>
+      </section>
+
+      <section class="card s6" aria-labelledby="hAcc">
+        <h2 id="hAcc">Accelerometer <small>g</small></h2>
+        <div class="triple">
+          <div><b class="cx">X</b><span id="ax">—</span></div>
+          <div><b class="cy">Y</b><span id="ay">—</span></div>
+          <div><b class="cz">Z</b><span id="az">—</span></div>
+          <div><b class="cw">|a|</b><span id="am">—</span></div>
+        </div>
+        <canvas class="chart" id="chartAcc" aria-label="Acceleration over the last 10 seconds"></canvas>
+      </section>
+
+      <section class="card s6" aria-labelledby="hGyro">
+        <h2 id="hGyro">Gyroscope <small>°/s</small></h2>
+        <div class="triple">
+          <div><b class="cx">X</b><span id="gx">—</span></div>
+          <div><b class="cy">Y</b><span id="gy">—</span></div>
+          <div><b class="cz">Z</b><span id="gz">—</span></div>
+          <div><b class="cw">|ω|</b><span id="gm">—</span></div>
+        </div>
+        <canvas class="chart" id="chartGyro" aria-label="Angular rate over the last 10 seconds"></canvas>
+      </section>
+
+      <section class="card s8" aria-labelledby="hRec">
+        <h2 id="hRec">Stream &amp; record <small id="recState" class="pill">idle</small></h2>
+        <div class="row">
+          <span class="muted">Stream rate</span>
+          <div class="seg" role="group" aria-label="Stream rate">
+            <button type="button" id="modeStd" aria-pressed="true" disabled>10 Hz</button>
+            <button type="button" id="modeFast" aria-pressed="false" disabled>52 Hz, every sample</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="muted" for="recDur">Length</label>
+          <select id="recDur">
+            <option value="5">5 s</option>
+            <option value="10" selected>10 s</option>
+            <option value="30">30 s</option>
+            <option value="60">60 s</option>
+            <option value="0">Until I stop</option>
+          </select>
+          <button id="recBtn" class="primary" type="button" disabled>Record</button>
+          <span class="muted" id="recInfo"></span>
+        </div>
+        <div class="progress" aria-hidden="true"><div id="recBar"></div></div>
+        <ul class="recs" id="recList" aria-label="Recordings"></ul>
+        <p class="muted" id="recEmpty">Recordings stay in this page until you download them or close it. CSV has one row per sample; JSON adds the unit's details and button clicks.</p>
+      </section>
+
+      <section class="card s4" aria-labelledby="hIo">
+        <h2 id="hIo">Light &amp; button</h2>
+        <div class="row">
+          <button id="ledBtn" type="button" disabled aria-pressed="false">Light on</button>
+          <button id="blinkBtn" type="button" disabled>Blink 3×</button>
+        </div>
+        <p class="muted">While connected, the light is yours: it stays dark until you light it.</p>
+        <div class="row">
+          <span class="btn-dot" id="btnDot" aria-hidden="true"></span>
+          <span>Button clicks: <b id="clicks">0</b></span>
+        </div>
+        <p class="muted">A click arrives as an event. Holding the button 2 s switches the unit off.</p>
+      </section>
+
+      <section class="card" aria-labelledby="hLog">
+        <h2 id="hLog">Log</h2>
+        <pre id="log" aria-live="polite"></pre>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>AngleGenie Live · part of the <a href="https://github.com/seattleultrasonics/AngleGenie-SDK">AngleGenie SDK</a> · © 2026 Seattle Ultrasonics</span>
+    <span>Nothing leaves your browser: no data is sent anywhere.</span>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+/* ======================================================================
+ * Protocol: UUIDs, scales and parsers (docs/protocol.md).
+ * Pure functions on DataViews; copy this section into your own app.
+ * ==================================================================== */
+const AG = {
+  NAME_PREFIX: 'AngleGenie',
+  SERVICE: '7f8a0001-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  IMU_STREAM: '7f8a0002-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  STATUS: '7f8a0003-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  CONTROL: '7f8a0004-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  EVENTS: '7f8a0005-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  ATTITUDE: '7f8a0006-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+  SERIAL: '7f8a0007-9b3c-4d2e-a1f5-6c8d9e0b1a2f',
+
+  G_PER_COUNT: 0.000061,      // accelerometer, ±2 g
+  DPS_PER_COUNT: 0.00875,     // gyroscope, ±250 °/s
+  FRAME_MARKER: 0xFA,         // high-rate frame on imu_stream
+
+  OP: { STREAM_STOP: 0x00, STREAM_START: 0x01, LED: 0x10, LED_PULSE: 0x13, POWER_OFF: 0x15, HIGH_RATE: 0x16 },
+  EVENT: { BUTTON_CLICK: 0x01 },
+  FAULTS: { 1: 'low battery', 2: 'motion sensor', 3: 'radio', 4: 'storage', 6: 'button stuck' },
+
+  /** imu_stream, 12 B: raw counts → g and °/s. */
+  parseImu(dv) {
+    const s = (o) => dv.getInt16(o, true);
+    return {
+      ax: s(0) * AG.G_PER_COUNT, ay: s(2) * AG.G_PER_COUNT, az: s(4) * AG.G_PER_COUNT,
+      gx: s(6) * AG.DPS_PER_COUNT, gy: s(8) * AG.DPS_PER_COUNT, gz: s(10) * AG.DPS_PER_COUNT,
+    };
+  },
+
+  /** imu_stream while the high-rate stream is on: 0xFA, count, index, count × 16 B. */
+  parseFrame(dv) {
+    const count = dv.getUint8(1);
+    const index = dv.getUint16(2, true);
+    const samples = [];
+    for (let k = 0; k < count && 4 + 16 * (k + 1) <= dv.byteLength; k += 1) {
+      const o = 4 + 16 * k;
+      const s = (i) => dv.getInt16(o + i, true);
+      samples.push({
+        index: (index + k) & 0xffff,
+        ax: s(0) * AG.G_PER_COUNT, ay: s(2) * AG.G_PER_COUNT, az: s(4) * AG.G_PER_COUNT,
+        gx: s(6) * AG.DPS_PER_COUNT, gy: s(8) * AG.DPS_PER_COUNT, gz: s(10) * AG.DPS_PER_COUNT,
+        roll: s(12) / 100, pitch: s(14) / 100,
+      });
+    }
+    return { index, samples };
+  },
+
+  /** Is this imu_stream notification a high-rate frame (rather than a 12 B sample)? */
+  isFrame(dv) {
+    return dv.byteLength !== 12 && dv.byteLength >= 4 && dv.getUint8(0) === AG.FRAME_MARKER;
+  },
+
+  /** attitude, 5 B. */
+  parseAttitude(dv) {
+    const flags = dv.byteLength >= 5 ? dv.getUint8(4) : 0;
+    return {
+      roll: dv.getInt16(0, true) / 100,
+      pitch: dv.getInt16(2, true) / 100,
+      gyroZeroStored: (flags & 0x01) !== 0,
+    };
+  },
+
+  /** events, 2 B. */
+  parseEvent(dv) {
+    return { code: dv.getUint8(0), seq: dv.byteLength >= 2 ? dv.getUint8(1) : null };
+  },
+
+  /** status: parse by length; null = not reported. Bytes 1 and 13+ are reserved. */
+  parseStatus(dv) {
+    const has = (end) => dv.byteLength >= end;
+    const battery = has(1) ? dv.getUint8(0) : null;
+    const temp = has(8) ? dv.getInt16(6, true) : null;
+    const rate = has(10) ? dv.getUint16(8, true) : null;
+    const vdd = has(13) ? dv.getUint16(11, true) : null;
+    const faultMask = has(6) ? dv.getUint8(5) : null;
+    return {
+      batteryPct: battery === null || battery > 100 ? null : battery,
+      firmware: has(5) ? `${dv.getUint8(2)}.${dv.getUint8(3)}.${dv.getUint8(4)}` : null,
+      faultMask,
+      faults: faultMask === null ? [] : Object.keys(AG.FAULTS).filter((n) => faultMask & (1 << n)).map((n) => AG.FAULTS[n]),
+      tempC: temp === null || temp === -32768 ? null : temp / 256,
+      imuRateHz: rate ? rate / 100 : null,
+      imuPart: has(11) ? dv.getUint8(10) : null,
+      vddMv: vdd || null,
+    };
+  },
+
+  /** control packets. */
+  led: (on) => new Uint8Array([AG.OP.LED, on ? 1 : 0]),
+  ledPulse(onMs, offMs, count) {
+    const p = new Uint8Array(6);
+    const dv = new DataView(p.buffer);
+    p[0] = AG.OP.LED_PULSE;
+    dv.setUint16(1, onMs, true);
+    dv.setUint16(3, offMs, true);
+    p[5] = count;
+    return p;
+  },
+  highRate: (on) => new Uint8Array([AG.OP.HIGH_RATE, on ? 1 : 0]),
+
+  /** Angle from a zero, wrapped into −180…180. */
+  fromZero: (roll, zero) => ((((roll - zero + 180) % 360) + 360) % 360) - 180,
+};
+
+/* ======================================================================
+ * Connection: Web Bluetooth plumbing.
+ * One AngleGenie at a time; every GATT operation goes through one queue,
+ * because Web Bluetooth refuses overlapping operations.
+ * ==================================================================== */
+class AngleGenie extends EventTarget {
+  constructor() {
+    super();
+    this.device = null;
+    this.chars = {};
+    this.queue = Promise.resolve();
+    // One handler per characteristic, so a reconnect never adds a second one.
+    this.onDisconnected = () => this.emit('disconnected');
+    this.handlers = {
+      status: (e) => this.emit('status', AG.parseStatus(e.target.value)),
+      events: (e) => this.emit('event', AG.parseEvent(e.target.value)),
+      attitude: (e) => this.emit('attitude', AG.parseAttitude(e.target.value)),
+      imu: (e) => {
+        const dv = e.target.value;
+        if (AG.isFrame(dv)) this.emit('frame', AG.parseFrame(dv));
+        else if (dv.byteLength >= 12) this.emit('imu', AG.parseImu(dv));
+      },
+      battery: (e) => this.emit('battery', e.target.value.getUint8(0)),
+    };
+  }
+
+  /** Subscribe to a characteristic with this connection's handler for it. */
+  async listen(char, key) {
+    char.removeEventListener('characteristicvaluechanged', this.handlers[key]);
+    char.addEventListener('characteristicvaluechanged', this.handlers[key]);
+    await this.op(() => char.startNotifications());
+  }
+
+  /** Run GATT operations one after another. */
+  op(fn) {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
+
+  get connected() { return Boolean(this.device && this.device.gatt && this.device.gatt.connected); }
+
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: AG.NAME_PREFIX }, { services: [AG.SERVICE] }],
+      optionalServices: [AG.SERVICE, 'device_information', 'battery_service'],
+    });
+    this.device.removeEventListener('gattserverdisconnected', this.onDisconnected);
+    this.device.addEventListener('gattserverdisconnected', this.onDisconnected);
+    this.emit('log', `Connecting to ${this.device.name || 'AngleGenie'}…`);
+    const server = await this.device.gatt.connect();
+    // Discovering services the instant the link comes up can fail: give the unit a moment.
+    await new Promise((r) => setTimeout(r, 400));
+    const svc = await server.getPrimaryService(AG.SERVICE);
+    for (const [key, uuid] of Object.entries({ imu: AG.IMU_STREAM, status: AG.STATUS, control: AG.CONTROL, events: AG.EVENTS, attitude: AG.ATTITUDE, serial: AG.SERIAL })) {
+      this.chars[key] = await svc.getCharacteristic(uuid);
+    }
+
+    const info = { name: this.device.name || null };
+    info.serial = new TextDecoder().decode(await this.op(() => this.chars.serial.readValue())).trim();
+    info.status = AG.parseStatus(await this.op(() => this.chars.status.readValue()));
+    try {
+      const dis = await server.getPrimaryService('device_information');
+      for (const [key, uuid] of [['manufacturer', 'manufacturer_name_string'], ['model', 'model_number_string'], ['firmware', 'firmware_revision_string']]) {
+        try {
+          const c = await dis.getCharacteristic(uuid);
+          info[key] = new TextDecoder().decode(await this.op(() => c.readValue())).replace(/\0+$/, '').trim();
+        } catch { /* optional */ }
+      }
+    } catch { /* no Device Information Service */ }
+    try {
+      const bas = await server.getPrimaryService('battery_service');
+      const level = await bas.getCharacteristic('battery_level');
+      info.batteryPct = (await this.op(() => level.readValue())).getUint8(0);
+      await this.listen(level, 'battery');
+    } catch { /* battery is in status as well */ }
+
+    for (const key of ['status', 'events', 'attitude', 'imu']) {
+      await this.listen(this.chars[key], key);
+    }
+    // A previous app may have stopped the standard stream; it stays stopped across connections.
+    await this.write(new Uint8Array([AG.OP.STREAM_START]));
+    return info;
+  }
+
+  /** One control packet, acknowledged. */
+  write(packet) {
+    const c = this.chars.control;
+    return this.op(() => (c.writeValueWithResponse ? c.writeValueWithResponse(packet) : c.writeValue(packet)));
+  }
+
+  async powerOff() {
+    await this.write(new Uint8Array([AG.OP.POWER_OFF]));  // acknowledged before we close the link
+    this.disconnect();
+  }
+
+  disconnect() {
+    if (this.device && this.device.gatt.connected) this.device.gatt.disconnect();
+  }
+}
+
+/* ======================================================================
+ * Strip charts: a few seconds of three or four series on a canvas.
+ * ==================================================================== */
+class StripChart {
+  constructor(canvas, series, { span = 10, floor = 1 } = {}) {
+    this.canvas = canvas;
+    this.series = series;       // [{ key, color }]
+    this.span = span;           // seconds shown
+    this.floor = floor;         // smallest half-range of the y axis
+    this.points = [];           // { t, v: {key: value} }
+    this.dirty = true;
+  }
+  push(t, values) {
+    this.points.push({ t, v: values });
+    const cut = t - this.span - 1;
+    while (this.points.length && this.points[0].t < cut) this.points.shift();
+    this.dirty = true;
+  }
+  clear() { this.points = []; this.dirty = true; }
+  draw(now) {
+    const c = this.canvas;
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const css = getComputedStyle(document.documentElement);
+    let range = this.floor;
+    for (const p of this.points) for (const s of this.series) {
+      const v = Math.abs(p.v[s.key]);
+      if (Number.isFinite(v) && v > range) range = v;
+    }
+    range *= 1.1;
+    const y = (v) => h / 2 - (v / range) * (h / 2 - 6);
+    const x = (t) => w - ((now - t) / this.span) * w;
+    ctx.strokeStyle = css.getPropertyValue('--line');
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    ctx.fillStyle = css.getPropertyValue('--muted');
+    ctx.font = '11px ' + css.getPropertyValue('--mono');
+    ctx.fillText(`±${range < 10 ? range.toFixed(2) : Math.round(range)}`, 6, 13);
+    for (const s of this.series) {
+      ctx.strokeStyle = css.getPropertyValue(s.color);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      let started = false;
+      for (const p of this.points) {
+        const v = p.v[s.key];
+        if (!Number.isFinite(v)) { started = false; continue; }
+        if (!started) { ctx.moveTo(x(p.t), y(v)); started = true; } else ctx.lineTo(x(p.t), y(v));
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+/* ======================================================================
+ * The page.
+ * ==================================================================== */
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d) => (v === null || v === undefined || !Number.isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d));
+const now = () => performance.now() / 1000;
+
+const ag = new AngleGenie();
+const state = {
+  info: null,
+  status: null,
+  attitude: null,
+  zero: null,
+  ledOn: false,
+  highRate: false,
+  clicks: 0,
+  rx: { imu: 0, att: 0, t0: now() },
+  frame: { expected: null, lost: 0, base: 0, lastRaw: null },
+  rec: null,
+  recordings: [],
+};
+
+const charts = {
+  angle: new StripChart($('chartAngle'), [{ key: 'roll', color: '--orange' }, { key: 'pitch', color: '--z' }], { floor: 5 }),
+  acc: new StripChart($('chartAcc'), [{ key: 'ax', color: '--x' }, { key: 'ay', color: '--y' }, { key: 'az', color: '--z' }], { floor: 1.1 }),
+  gyro: new StripChart($('chartGyro'), [{ key: 'gx', color: '--x' }, { key: 'gy', color: '--y' }, { key: 'gz', color: '--z' }], { floor: 20 }),
+};
+
+function log(msg) {
+  const el = $('log');
+  const t = new Date().toLocaleTimeString();
+  el.textContent = `${t}  ${msg}\n` + el.textContent.slice(0, 8000);
+}
+
+function setConnectedUi(on) {
+  $('connectBtn').hidden = on;
+  $('disconnectBtn').hidden = !on;
+  $('powerOffBtn').hidden = !on;
+  $('intro').hidden = on;
+  for (const id of ['zeroBtn', 'ledBtn', 'blinkBtn', 'recBtn', 'modeStd', 'modeFast']) $(id).disabled = !on;
+  $('connState').textContent = on ? 'connected' : 'not connected';
+}
+
+function showStatus(s) {
+  state.status = s;
+  if (s.batteryPct !== null) $('dBatt').textContent = `${s.batteryPct} %`;
+  $('dVdd').textContent = s.vddMv ? `${(s.vddMv / 1000).toFixed(3)} V` : '—';
+  $('dTemp').textContent = s.tempC === null ? '—' : `${s.tempC.toFixed(1)} °C`;
+  $('dRate').textContent = s.imuRateHz ? `${s.imuRateHz.toFixed(2)} Hz` : '—';
+  $('dFaults').textContent = s.faultMask ? `fault: ${s.faults.join(', ') || 'unknown'}` : 'OK';
+  $('dFaults').className = s.faultMask ? 'faults' : '';
+  if (s.faultMask) log(`Unit reports a fault: ${s.faults.join(', ')}`);
+}
+
+function showAttitude(a) {
+  $('aRoll').textContent = `${fmt(a.roll, 2)}°`;
+  $('aPitch').textContent = `${fmt(a.pitch, 2)}°`;
+  $('dZero').textContent = a.gyroZeroStored ? 'stored' : 'not stored';
+  let shown = a.roll;
+  if (state.zero !== null) {
+    const rel = AG.fromZero(a.roll, state.zero);
+    $('aRel').textContent = `${Math.abs(rel).toFixed(2)}°`;
+    $('aRelLabel').textContent = rel === 0 ? 'from zero' : `from zero, ${rel > 0 ? '+' : '−'} side`;
+    shown = rel;
+  }
+  $('dialTile').setAttribute('transform', `rotate(${-shown.toFixed(2)})`);
+}
+
+function showRaw(s) {
+  $('ax').textContent = fmt(s.ax, 3); $('ay').textContent = fmt(s.ay, 3); $('az').textContent = fmt(s.az, 3);
+  $('am').textContent = Math.hypot(s.ax, s.ay, s.az).toFixed(3);
+  $('gx').textContent = fmt(s.gx, 1); $('gy').textContent = fmt(s.gy, 1); $('gz').textContent = fmt(s.gz, 1);
+  $('gm').textContent = Math.hypot(s.gx, s.gy, s.gz).toFixed(1);
+}
+
+/* ---- device events ---------------------------------------------------- */
+ag.addEventListener('log', (e) => log(e.detail));
+ag.addEventListener('status', (e) => showStatus(e.detail));
+ag.addEventListener('battery', (e) => { $('dBatt').textContent = `${e.detail} %`; });
+
+ag.addEventListener('attitude', (e) => {
+  const a = e.detail;
+  state.attitude = a;
+  state.rx.att += 1;
+  showAttitude(a);
+  const t = now();
+  charts.angle.push(t, { roll: state.zero === null ? a.roll : AG.fromZero(a.roll, state.zero), pitch: a.pitch });
+});
+
+ag.addEventListener('imu', (e) => {
+  const s = e.detail;
+  const t = now();
+  state.rx.imu += 1;
+  showRaw(s);
+  charts.acc.push(t, s);
+  charts.gyro.push(t, s);
+  if (state.rec && state.rec.mode === 'standard') {
+    const a = state.attitude;
+    state.rec.rows.push([t - state.rec.t0, null, s.ax, s.ay, s.az, s.gx, s.gy, s.gz, a ? a.roll : null, a ? a.pitch : null, Math.round((t - state.rec.t0) * 1000)]);
+  }
+});
+
+ag.addEventListener('frame', (e) => {
+  const { index, samples } = e.detail;
+  const f = state.frame;
+  // Unwrap the 16-bit index into a running count, and count what never arrived.
+  if (f.lastRaw === null) {
+    f.base = 0;
+  } else {
+    const gap = (index - f.expected + 0x10000) & 0xffff;
+    if (gap > 0 && gap < 0x8000) { f.lost += gap; if (state.rec) state.rec.lost += gap; }
+    if (index < f.lastRaw) f.base += 0x10000;
+  }
+  const t = now();
+  const rate = (state.status && state.status.imuRateHz) || 52.06;
+  samples.forEach((s, k) => {
+    const abs = f.base + index + k;
+    state.rx.imu += 1;
+    const ts = t - (samples.length - 1 - k) / rate;
+    charts.acc.push(ts, s);
+    charts.gyro.push(ts, s);
+    if (state.rec && state.rec.mode === 'high-rate') {
+      if (state.rec.firstIndex === null) state.rec.firstIndex = abs;
+      const st = (abs - state.rec.firstIndex) / rate;
+      state.rec.rows.push([st, abs - state.rec.firstIndex, s.ax, s.ay, s.az, s.gx, s.gy, s.gz, s.roll, s.pitch, Math.round((t - state.rec.t0) * 1000)]);
+    }
+  });
+  if (samples.length) showRaw(samples[samples.length - 1]);
+  f.lastRaw = index;
+  f.expected = (index + samples.length) & 0xffff;
+});
+
+ag.addEventListener('event', (e) => {
+  const { code, seq } = e.detail;
+  if (code === AG.EVENT.BUTTON_CLICK) {
+    state.clicks += 1;
+    $('clicks').textContent = String(state.clicks);
+    $('btnDot').classList.add('hit');
+    setTimeout(() => $('btnDot').classList.remove('hit'), 250);
+    log(`Button click (event #${seq})`);
+    if (state.rec) state.rec.events.push({ t_s: +(now() - state.rec.t0).toFixed(3), event: 'button_click' });
+  }
+});
+
+ag.addEventListener('disconnected', () => {
+  log('Disconnected.');
+  if (state.rec) stopRecording('link dropped');
+  state.highRate = false;
+  state.ledOn = false;
+  setMode(false, true);
+  setLedUi(false);
+  setConnectedUi(false);
+  $('subtitle').textContent = 'Disconnected. Click the unit\'s button to wake it, then connect again.';
+});
+
+/* ---- controls ---------------------------------------------------------- */
+$('connectBtn').addEventListener('click', async () => {
+  $('connectBtn').disabled = true;
+  try {
+    const info = await ag.connect();
+    state.info = info;
+    state.frame = { expected: null, lost: 0, base: 0, lastRaw: null };
+    Object.values(charts).forEach((c) => c.clear());
+    $('dName').textContent = info.name || '—';
+    $('dUnit').textContent = info.serial ? info.serial.slice(-4) : '—';
+    $('dSerial').textContent = info.serial || '—';
+    $('dFw').textContent = info.firmware || (info.status && info.status.firmware) || '—';
+    $('dModel').textContent = [info.manufacturer, info.model].filter(Boolean).join(' ') || '—';
+    showStatus(info.status);
+    if (info.batteryPct !== undefined && info.batteryPct !== null) $('dBatt').textContent = `${info.batteryPct} %`;
+    setConnectedUi(true);
+    $('subtitle').textContent = `Connected to ${info.name || 'AngleGenie'}.`;
+    log(`Connected: ${info.name}, serial ${info.serial}, firmware ${info.firmware || info.status.firmware}.`);
+    state.rx = { imu: 0, att: 0, t0: now() };
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') log('No unit chosen.');
+    else log(`Could not connect: ${err && err.message ? err.message : err}`);
+    ag.disconnect();
+  } finally {
+    $('connectBtn').disabled = false;
+  }
+});
+
+$('disconnectBtn').addEventListener('click', () => ag.disconnect());
+
+$('powerOffBtn').addEventListener('click', async () => {
+  try {
+    await ag.powerOff();
+    log('Switched off. Click its button to wake it.');
+  } catch (err) {
+    log(`Power off failed: ${err.message}. Disconnecting.`);
+    ag.disconnect();
+  }
+});
+
+$('zeroBtn').addEventListener('click', () => {
+  if (!state.attitude) return;
+  state.zero = state.attitude.roll;
+  $('relBox').hidden = false;
+  $('clearZeroBtn').hidden = false;
+  $('zeroHint').textContent = `Zero at ${state.zero.toFixed(2)}° roll. The orange figure is the tilt from it.`;
+  charts.angle.clear();
+  log(`Zero set at roll ${state.zero.toFixed(2)}°.`);
+});
+$('clearZeroBtn').addEventListener('click', () => {
+  state.zero = null;
+  $('relBox').hidden = true;
+  $('clearZeroBtn').hidden = true;
+  $('zeroHint').textContent = 'Lay it on your reference surface, then set zero to read the angle from it.';
+  charts.angle.clear();
+});
+
+function setLedUi(on) {
+  $('ledBtn').textContent = on ? 'Light off' : 'Light on';
+  $('ledBtn').setAttribute('aria-pressed', String(on));
+}
+$('ledBtn').addEventListener('click', async () => {
+  const on = !state.ledOn;
+  try { await ag.write(AG.led(on)); state.ledOn = on; setLedUi(on); } catch (err) { log(`LED: ${err.message}`); }
+});
+$('blinkBtn').addEventListener('click', async () => {
+  try { await ag.write(AG.ledPulse(120, 180, 3)); } catch (err) { log(`Blink: ${err.message}`); }
+});
+
+function setMode(fast, uiOnly) {
+  $('modeStd').setAttribute('aria-pressed', String(!fast));
+  $('modeFast').setAttribute('aria-pressed', String(fast));
+  if (uiOnly) return Promise.resolve();
+  return ag.write(AG.highRate(fast)).then(() => {
+    state.highRate = fast;
+    state.frame = { expected: null, lost: 0, base: 0, lastRaw: null };
+    log(fast ? 'Every-sample stream on (52 Hz, batched).' : 'Standard stream (10 Hz).');
+  }).catch((err) => {
+    log(`Could not switch stream: ${err.message}`);
+    setMode(state.highRate, true);
+  });
+}
+$('modeStd').addEventListener('click', () => { if (state.highRate && !state.rec) setMode(false); });
+$('modeFast').addEventListener('click', () => { if (!state.highRate && !state.rec) setMode(true); });
+
+/* ---- recording --------------------------------------------------------- */
+const CSV_HEADER = ['t_s', 'index', 'ax_g', 'ay_g', 'az_g', 'gx_dps', 'gy_dps', 'gz_dps', 'roll_deg', 'pitch_deg', 'host_ms'];
+const CSV_DECIMALS = [4, 0, 5, 5, 5, 3, 3, 3, 2, 2, 0];
+
+function startRecording() {
+  const seconds = Number($('recDur').value);
+  state.rec = {
+    mode: state.highRate ? 'high-rate' : 'standard',
+    seconds,
+    t0: now(),
+    started: new Date(),
+    rows: [],
+    events: [],
+    lost: 0,
+    firstIndex: null,
+  };
+  $('recBtn').textContent = 'Stop';
+  $('recState').textContent = 'recording';
+  $('recState').className = 'pill rec';
+  $('modeStd').disabled = $('modeFast').disabled = true;
+  log(`Recording (${state.rec.mode}${seconds ? `, ${seconds} s` : ''})…`);
+}
+
+function stopRecording(why) {
+  const r = state.rec;
+  if (!r) return;
+  state.rec = null;
+  const duration = now() - r.t0;
+  $('recBtn').textContent = 'Record';
+  $('recState').textContent = 'idle';
+  $('recState').className = 'pill';
+  $('recBar').style.width = '0';
+  $('recInfo').textContent = '';
+  $('modeStd').disabled = $('modeFast').disabled = !ag.connected;
+  if (!r.rows.length) { log('Recording stopped: no samples arrived.'); return; }
+  const recording = {
+    format: 'anglegenie-recording/1',
+    started: r.started.toISOString(),
+    duration_s: +duration.toFixed(3),
+    mode: r.mode,
+    stopped: why || 'finished',
+    device: {
+      name: state.info && state.info.name,
+      serial: state.info && state.info.serial,
+      firmware: state.info && (state.info.firmware || (state.info.status && state.info.status.firmware)),
+      imu_rate_hz: state.status && state.status.imuRateHz,
+      gyro_zero_stored: state.attitude ? state.attitude.gyroZeroStored : null,
+    },
+    zero_roll_deg: state.zero,
+    samples: r.rows.length,
+    lost_samples: r.lost,
+    notes: r.mode === 'high-rate'
+      ? 'Every sensor sample. t_s is the unit\'s own clock (index / imu_rate_hz); roll and pitch are the fused angles of that sample.'
+      : 'Standard stream. t_s is when the sample arrived; roll and pitch are the latest attitude notification at that moment.',
+    columns: CSV_HEADER,
+    events: r.events,
+  };
+  state.recordings.unshift({ meta: recording, rows: r.rows });
+  renderRecordings();
+  log(`Recorded ${r.rows.length} samples in ${duration.toFixed(1)} s${r.lost ? `, ${r.lost} lost on the way` : ''}.`);
+}
+
+$('recBtn').addEventListener('click', () => (state.rec ? stopRecording('stopped') : startRecording()));
+
+function csvOf(rows) {
+  const lines = [CSV_HEADER.join(',')];
+  for (const row of rows) {
+    lines.push(row.map((v, i) => (v === null || v === undefined ? '' : v.toFixed(CSV_DECIMALS[i]))).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function fileStem(meta) {
+  const unit = meta.device.serial ? meta.device.serial.slice(-4) : 'unit';
+  return `anglegenie-${unit}-${meta.started.replace(/[:.]/g, '-').replace(/-\d{3}Z$/, 'Z')}`;
+}
+
+function renderRecordings() {
+  const list = $('recList');
+  list.textContent = '';
+  $('recEmpty').hidden = state.recordings.length > 0;
+  state.recordings.forEach((rec, i) => {
+    const li = document.createElement('li');
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = `${new Date(rec.meta.started).toLocaleTimeString()} · ${rec.meta.mode} · ${rec.meta.samples} samples · ${rec.meta.duration_s.toFixed(1)} s${rec.meta.lost_samples ? ` · ${rec.meta.lost_samples} lost` : ''}`;
+    const buttons = document.createElement('span');
+    buttons.className = 'row';
+    const csv = document.createElement('button');
+    csv.type = 'button'; csv.textContent = 'CSV';
+    csv.addEventListener('click', () => download(`${fileStem(rec.meta)}.csv`, csvOf(rec.rows), 'text/csv'));
+    const json = document.createElement('button');
+    json.type = 'button'; json.textContent = 'JSON';
+    json.addEventListener('click', () => download(`${fileStem(rec.meta)}.json`, JSON.stringify({ ...rec.meta, rows: rec.rows }, null, 1), 'application/json'));
+    const del = document.createElement('button');
+    del.type = 'button'; del.textContent = 'Delete';
+    del.addEventListener('click', () => { state.recordings.splice(i, 1); renderRecordings(); });
+    buttons.append(csv, json, del);
+    li.append(meta, buttons);
+    list.appendChild(li);
+  });
+}
+
+/* ---- the frame loop: charts, receive rates, recording progress ------------ */
+function tick() {
+  const t = now();
+  Object.values(charts).forEach((c) => { c.draw(t); });
+  if (state.rec) {
+    const elapsed = t - state.rec.t0;
+    $('recInfo').textContent = `${elapsed.toFixed(1)} s · ${state.rec.rows.length} samples${state.rec.lost ? ` · ${state.rec.lost} lost` : ''}`;
+    if (state.rec.seconds) {
+      $('recBar').style.width = `${Math.min(100, (elapsed / state.rec.seconds) * 100)}%`;
+      if (elapsed >= state.rec.seconds) stopRecording('finished');
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+setInterval(() => {
+  if (!ag.connected) { $('dRx').textContent = '—'; return; }
+  const dt = now() - state.rx.t0;
+  if (dt <= 0) return;
+  const lost = state.highRate && state.frame.lost ? ` · ${state.frame.lost} lost` : '';
+  $('dRx').textContent = `motion ${(state.rx.imu / dt).toFixed(1)} Hz · angle ${(state.rx.att / dt).toFixed(1)} Hz${lost}`;
+  state.rx = { imu: 0, att: 0, t0: now() };
+}, 2000);
+
+/* ---- can this browser do it at all? ------------------------------------ */
+(function checkSupport() {
+  let why = '';
+  if (!window.isSecureContext) why = 'Bluetooth needs a secure page: open it over https:// or from http://localhost.';
+  else if (!navigator.bluetooth) why = 'navigator.bluetooth is missing in this browser.';
+  if (why) {
+    $('unsupported').hidden = false;
+    $('unsupportedWhy').textContent = why;
+    $('connectBtn').disabled = true;
+  }
+})();
+
+window.addEventListener('beforeunload', (e) => {
+  if (state.recordings.length) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+</body>
+</html>
