@@ -78,6 +78,11 @@ test('connects, shows the unit and every live reading', async () => {
   assert.deepEqual(req.optionalServices.sort(), ['7f8a0001-9b3c-4d2e-a1f5-6c8d9e0b1a2f', 'battery_service', 'device_information'].sort());
 
   assert.equal(await page.textContent('#dUnit'), '7081');
+  // The SDK block stays at the top, connected or not, and opens GitHub in a new tab
+  // so the Bluetooth link survives.
+  assert.equal(await page.isVisible('#sdk'), true);
+  assert.equal(await page.getAttribute('#githubLink', 'href'), 'https://github.com/seattleultrasonics/AngleGenie-SDK');
+  assert.equal(await page.getAttribute('#githubLink', 'target'), '_blank');
   assert.equal(await page.textContent('#dFw'), '0.7.10');
   assert.equal(await page.textContent('#dModel'), 'Seattle Ultrasonics AG-01');
   assert.equal(await page.textContent('#dBatt'), '87 %');

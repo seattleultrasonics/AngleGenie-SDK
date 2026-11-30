@@ -98,6 +98,34 @@ select { padding: 0 12px; background: var(--card); }
   border: 1px solid var(--line);
 }
 .notice.warn { border-color: var(--orange); }
+.sdk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--orange);
+}
+.sdk .mark { width: 40px; height: 40px; flex: none; color: var(--text); }
+.sdk .text { flex: 1 1 320px; min-width: 0; }
+.sdk h2 { margin: 0 0 2px; font-size: 17px; }
+.sdk p { margin: 2px 0; color: var(--muted); font-size: 15px; }
+.sdk .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 15px; }
+.sdk .links a { color: var(--text); font-weight: 500; text-underline-offset: 3px; }
+a.cta {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 22px; border-radius: 999px;
+  background: var(--navy); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+a.cta:hover { background: var(--orange); }
+a.cta svg { width: 18px; height: 18px; }
+a:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) { a.cta { background: #4b5a74; } }
+@media (max-width: 560px) { a.cta { width: 100%; justify-content: center; } }
 .notice h2 { margin: 0 0 4px; font-size: 16px; }
 .notice p { margin: 4px 0; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
@@ -186,6 +214,23 @@ a { color: inherit; }
       <p>Open this page in <b>Chrome</b> or <b>Edge</b> on a computer (Windows, macOS, Linux, ChromeOS) or on Android. On an iPhone or iPad, use a browser with Web Bluetooth such as Bluefy.</p>
       <p id="unsupportedWhy" class="muted"></p>
     </div>
+
+    <section class="sdk" id="sdk" aria-labelledby="hSdk">
+      <svg class="mark" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <div class="text">
+        <h2 id="hSdk">Build your own with the AngleGenie SDK</h2>
+        <p>The Bluetooth protocol, this page's source and Python examples, free to use in your own apps under the MIT License.</p>
+        <p class="links">
+          <a href="https://github.com/seattleultrasonics/AngleGenie-SDK/blob/main/docs/getting-started.md" target="_blank" rel="noopener">Getting started</a>
+          <a href="https://github.com/seattleultrasonics/AngleGenie-SDK/blob/main/docs/protocol.md" target="_blank" rel="noopener">Protocol reference</a>
+          <a href="https://github.com/seattleultrasonics/AngleGenie-SDK/tree/main/examples/python" target="_blank" rel="noopener">Python example</a>
+        </p>
+      </div>
+      <a class="cta" id="githubLink" href="https://github.com/seattleultrasonics/AngleGenie-SDK" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.06-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        View on GitHub
+      </a>
+    </section>
 
     <div id="intro" class="notice">
       <h2>Before you connect</h2>
